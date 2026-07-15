@@ -26,7 +26,7 @@ export function DebugTimeManager(props: {
           spanGaps: true,
           pxAlign: 0,
           points: { show: false },
-          label: 'Buffer health',
+          label: '缓冲健康度',
         },
       ],
       scales: {
@@ -115,13 +115,13 @@ export function DebugTimeManager(props: {
   let statusNode: React.ReactNode | null = null;
   if (timeManager.latestEngineStatus) {
     const status = timeManager.latestEngineStatus;
-    let statusMsg = status.running ? 'Running' : 'Stopped';
+    let statusMsg = status.running ? '运行中' : '已停止';
     statusNode = (
       <div style={{ fontSize: '12px', paddingTop: '8px' }}>
-        <p>Generation number: {status.generationNumber}</p>
-        <p>Input number: {status.processedInputNumber}</p>
-        <p>Status: {statusMsg}</p>
-        <p>Client skew: {toSeconds(timeManager.clockSkew())}s</p>
+        <p>世代编号：{status.generationNumber}</p>
+        <p>输入编号：{status.processedInputNumber}</p>
+        <p>状态：{statusMsg}</p>
+        <p>客户端偏差：{toSeconds(timeManager.clockSkew())}秒</p>
       </div>
     );
   }
@@ -140,7 +140,7 @@ export function DebugTimeManager(props: {
         zIndex: 1,
       }}
     >
-      <div style={{ height: '20px', width: '100%', textAlign: 'center' }}>Engine stats</div>
+      <div style={{ height: '20px', width: '100%', textAlign: 'center' }}>引擎状态</div>
       {statusNode}
       <div ref={setPlotElement} />
       {intervalNode}

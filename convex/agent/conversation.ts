@@ -10,6 +10,11 @@ import { NUM_MEMORIES_TO_SEARCH } from '../constants';
 
 const selfInternal = internal.agent.conversation;
 
+// 硬性语言规则：本地模型（如 qwen2.5）对中文指令遵从度有限，
+// 必须在每个 prompt 开头反复强调“只能用简体中文”。
+const LANGUAGE_RULE =
+  '【语言要求】你必须且只能使用简体中文回复，思考与表达全部用中文。严禁在句子里夹杂任何英文字母单词，包括 cute、happy、ok、wow、nice 这类日常词也要用中文说（例如"可爱""开心""好""哇""不错"）。只有人名、地名等专有名词可保留原文。这是硬性要求，务必遵守。';
+
 export async function startConversationMessage(
   ctx: ActionCtx,
   worldId: Id<'worlds'>,
@@ -42,14 +47,15 @@ export async function startConversationMessage(
     (m) => m.data.type === 'conversation' && m.data.playerIds.includes(otherPlayerId),
   );
   const prompt = [
-    `You are ${player.name}, and you just started a conversation with ${otherPlayer.name}.`,
+    LANGUAGE_RULE,
+    `你是${player.name}，你刚刚和${otherPlayer.name}开始了一次对话。请用中文自然地开口打招呼。`,
   ];
   prompt.push(...agentPrompts(otherPlayer, agent, otherAgent ?? null));
   prompt.push(...previousConversationPrompt(otherPlayer, lastConversation));
   prompt.push(...relatedMemoriesPrompt(memories));
   if (memoryWithOtherPlayer) {
     prompt.push(
-      `Be sure to include some detail or question about a previous conversation in your greeting.`,
+      `打招呼时，记得提起你们上一次聊天中的某个细节或问个问题。`,
     );
   }
   const lastPrompt = `${player.name} to ${otherPlayer.name}:`;
@@ -99,14 +105,15 @@ export async function continueConversationMessage(
   );
   const memories = await memory.searchMemories(ctx, player.id as GameId<'players'>, embedding, 3);
   const prompt = [
-    `You are ${player.name}, and you're currently in a conversation with ${otherPlayer.name}.`,
-    `The conversation started at ${started.toLocaleString()}. It's now ${now.toLocaleString()}.`,
+    LANGUAGE_RULE,
+    `你是${player.name}，你正在和${otherPlayer.name}聊天。`,
+    `这次对话开始于${started.toLocaleString()}，现在是${now.toLocaleString()}。`,
   ];
   prompt.push(...agentPrompts(otherPlayer, agent, otherAgent ?? null));
   prompt.push(...relatedMemoriesPrompt(memories));
   prompt.push(
-    `Below is the current chat history between you and ${otherPlayer.name}.`,
-    `DO NOT greet them again. Do NOT use the word "Hey" too often. Your response should be brief and within 200 characters.`,
+    `下面是你们之间的当前聊天记录。`,
+    `不要再打招呼。不要频繁使用"嘿"之类的词。你的回复要简短，控制在200字以内。`,
   );
 
   const llmMessages: LLMMessage[] = [
@@ -150,13 +157,14 @@ export async function leaveConversationMessage(
     },
   );
   const prompt = [
-    `You are ${player.name}, and you're currently in a conversation with ${otherPlayer.name}.`,
-    `You've decided to leave the question and would like to politely tell them you're leaving the conversation.`,
+    LANGUAGE_RULE,
+    `你是${player.name}，你正在和${otherPlayer.name}聊天。`,
+    `你决定结束这次对话，想礼貌地告诉对方你要离开了。`,
   ];
   prompt.push(...agentPrompts(otherPlayer, agent, otherAgent ?? null));
   prompt.push(
-    `Below is the current chat history between you and ${otherPlayer.name}.`,
-    `How would you like to tell them that you're leaving? Your response should be brief and within 200 characters.`,
+    `下面是你们之间的当前聊天记录。`,
+    `你想怎么告诉对方你要走了？回复要简短，控制在200字以内。`,
   );
   const llmMessages: LLMMessage[] = [
     {
@@ -189,11 +197,11 @@ function agentPrompts(
 ): string[] {
   const prompt = [];
   if (agent) {
-    prompt.push(`About you: ${agent.identity}`);
-    prompt.push(`Your goals for the conversation: ${agent.plan}`);
+    prompt.push(`关于你：${agent.identity}`);
+    prompt.push(`你这次对话的目标：${agent.plan}`);
   }
   if (otherAgent) {
-    prompt.push(`About ${otherPlayer.name}: ${otherAgent.identity}`);
+    prompt.push(`关于${otherPlayer.name}：${otherAgent.identity}`);
   }
   return prompt;
 }
@@ -207,9 +215,9 @@ function previousConversationPrompt(
     const prev = new Date(conversation.created);
     const now = new Date();
     prompt.push(
-      `Last time you chatted with ${
+      `你上一次和${
         otherPlayer.name
-      } it was ${prev.toLocaleString()}. It's now ${now.toLocaleString()}.`,
+      }聊天是在${prev.toLocaleString()}，现在是${now.toLocaleString()}。`,
     );
   }
   return prompt;
@@ -218,7 +226,7 @@ function previousConversationPrompt(
 function relatedMemoriesPrompt(memories: memory.Memory[]): string[] {
   const prompt = [];
   if (memories.length > 0) {
-    prompt.push(`Here are some related memories in decreasing relevance order:`);
+    prompt.push(`以下是一些相关的记忆，按相关程度从高到低排列：`);
     for (const memory of memories) {
       prompt.push(' - ' + memory.description);
     }
